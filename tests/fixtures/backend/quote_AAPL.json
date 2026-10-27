@@ -1,0 +1,26 @@
+{
+  "statusCode": 200,
+  "success": true,
+  "message": "Quote fetched successfully",
+  "data": {
+    "symbol": "AAPL",
+    "name": "Apple Inc.",
+    "exchange": "NASDAQ",
+    "price": 343.91,
+    "open": 343.92001,
+    "high": 347.089996,
+    "low": 341.029999,
+    "previousClose": 347.73001,
+    "change": -3.82001,
+    "percentChange": -1.098556,
+    "volume": 42667300,
+    "avgVolume": 42390320,
+    "fiftyTwoWeekHigh": 351.73001,
+    "fiftyTwoWeekLow": 243.42,
+    "isMarketOpen": false,
+    "asOf": "2026-10-26T19:59:00.000Z",
+    "source": "twelvedata",
+    "isDelayed": true
+  },
+  "responseTime": "405ms"
+}

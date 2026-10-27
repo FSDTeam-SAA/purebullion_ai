@@ -43,7 +43,7 @@ Redis · Celery · OpenAI SDK · httpx · structlog · pytest · ruff · mypy
 uv sync
 
 # 2. Configure
-cp .env.example .env        # then fill in values
+cp .env.example .env        # then fill in values (LLM_PROVIDER=fake runs without an API key)
 
 # 3. Infra
 docker compose up -d postgres redis
@@ -59,21 +59,33 @@ uv run celery -A pb_ai.worker beat -l info       # scheduled briefings
 
 ## Environment variables
 
+All config is read by `pb_ai.config.Settings`; `.env.example` lists every variable with defaults.
+
 | Variable | Description |
 |---|---|
 | `APP_ENV` | `local` / `staging` / `production` |
+| `LOG_LEVEL` | `INFO` by default |
 | `SERVICE_TOKEN` | Token NestJS must send to call this service |
-| `BACKEND_API_BASE_URL` | Base URL of the backend data APIs |
-| `BACKEND_API_TOKEN` | Token this service uses to call the backend |
+| `BACKEND_API_BASE_URL` | Backend internal AI API, e.g. `http://localhost:5000/api/v1/internal/ai` |
+| `BACKEND_API_TOKEN` | Token this service uses to call the backend (= backend `AI_SERVICE_TOKEN`) |
 | `BACKEND_API_TIMEOUT_S` | Request timeout for backend calls (default `10`) |
-| `OPENAI_API_KEY` | LLM provider key |
+| `BACKEND_API_MAX_RETRIES` | Retries on timeouts / 5xx (not on `503 DATA_UNAVAILABLE`), default `2` |
+| `LLM_PROVIDER` | `openai` (default) or `fake` (canned answers, no key — local wiring checks only) |
+| `OPENAI_API_KEY` / `OPENAI_BASE_URL` | LLM provider credentials / optional base URL |
 | `LLM_MODEL` | Chat model for the assistant |
 | `LLM_MODEL_CONTENT` | Model for briefings / rationales |
-| `EMBEDDING_MODEL` | Embedding model for the knowledge base |
+| `LLM_TEMPERATURE` / `LLM_TIMEOUT_S` | Sampling temperature / request timeout |
+| `EMBEDDING_MODEL` / `EMBEDDING_DIMENSIONS` | Embedding model; dimensions must match the migration (`1536`) |
 | `DATABASE_URL` | `postgresql+asyncpg://user:pass@host:5432/db` |
 | `REDIS_URL` | `redis://localhost:6379/0` |
-| `TIER_LIMITS_JSON` | Per-tier daily message limits, e.g. `{"basic": 20, "pro": 100}` (values TBD) |
-| `LOG_LEVEL` | `INFO` by default |
+| `TIER_LIMITS_JSON` | Per-tier message limits per window, e.g. `{"basic": 20, "pro": 100}` (values TBD). Tiers not listed have no assistant access |
+| `TIER_MODELS_JSON` | Optional per-tier model override, e.g. `{"pro": "gpt-4o"}` |
+| `RATE_LIMIT_WINDOW_S` | Rate-limit window (default `86400`) |
+| `ASSISTANT_MAX_TOOL_ROUNDS` / `ASSISTANT_HISTORY_MESSAGES` / `ASSISTANT_MAX_MESSAGE_CHARS` | Agent loop limits |
+| `CACHE_TTL_*_S` | Redis TTLs for backend data (quote, overview, history, profile, earnings, news, signals) |
+| `RAG_CHUNK_CHARS` / `RAG_CHUNK_OVERLAP_CHARS` | Knowledge-base chunking |
+| `BRIEFING_SCHEDULE_ENABLED` | Enable Celery beat briefing drafts (default `false`) |
+| `MARKET_TIMEZONE` | `America/New_York` |
 
 ## API
 
@@ -86,9 +98,30 @@ Interactive docs at `/docs` when running locally.
 | POST | `/v1/briefings/generate` | Generate a briefing draft (internal/admin) |
 | POST | `/v1/signals/rationale` | Generate rationale + SMS line for a signal |
 | POST | `/v1/knowledge/ingest` | Ingest or re-embed a content item |
-| GET | `/health` | Health check |
+| GET | `/health` | Liveness |
+| GET | `/health/ready` | Readiness (database + Redis) |
 
-All `/v1/*` routes require `Authorization: Bearer <SERVICE_TOKEN>`.
+All `/v1/*` routes require `Authorization: Bearer <SERVICE_TOKEN>`. Chat routes also require
+`X-User-Id` and `X-User-Tier`. Errors use `{"error": {"code", "message"}}`.
+
+### Chat SSE events
+
+| Event | Data | Notes |
+|---|---|---|
+| `meta` | `{conversation_id}` | First event |
+| `token` | `{text}` | Streamed answer text; the final token is the disclaimer |
+| `tool_call` | `{name, status}` | `started` / `completed` / `failed` (no payloads) |
+| `replace` | `{text}` | Guardrails rejected the streamed text — **replace** everything shown with this |
+| `done` | `{conversation_id, message_id, replaced, usage}` | Last event on success |
+| `error` | `{code, message}` | Last event on failure |
+
+## Backend data API
+
+Market, news, earnings and signal data come only from the backend's internal API
+(`/api/v1/internal/ai/*`, all `GET`, Bearer `AI_SERVICE_TOKEN`): `market-overview`, `quote/:symbol`,
+`quotes`, `history/:symbol`, `profile/:symbol`, `movers`, `earnings`, `news`, `signals`,
+`signals/:signalId`. Response models live in `src/pb_ai/providers/backend_models.py`; test fixtures
+in `tests/fixtures/backend/` mirror the backend's examples.
 
 ## Project structure
 

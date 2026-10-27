@@ -1,0 +1,12 @@
+{
+  "statusCode": 401,
+  "success": false,
+  "code": "UNAUTHORIZED",
+  "message": "Missing or invalid service token",
+  "errorSources": [
+    {
+      "path": "",
+      "message": "Missing or invalid service token"
+    }
+  ]
+}

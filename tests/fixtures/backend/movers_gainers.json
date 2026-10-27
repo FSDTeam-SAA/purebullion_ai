@@ -1,0 +1,41 @@
+{
+  "_note": "Illustrative values in the documented response shape (ai-data.service.ts); live call returned 503 on the demo key.",
+  "statusCode": 200,
+  "success": true,
+  "message": "Movers fetched successfully",
+  "data": {
+    "direction": "gainers",
+    "universe": [
+      "AAPL",
+      "MSFT",
+      "NVDA",
+      "XOM"
+    ],
+    "universeSize": 4,
+    "items": [
+      {
+        "symbol": "XOM",
+        "name": "Exxon Mobil Corporation",
+        "price": 121.44,
+        "change": 2.31,
+        "percentChange": 1.9391,
+        "volume": 18220100,
+        "asOf": "2026-10-26T19:59:00.000Z"
+      },
+      {
+        "symbol": "MSFT",
+        "name": "Microsoft Corporation",
+        "price": 538.2,
+        "change": 1.1,
+        "percentChange": 0.2048,
+        "volume": 21004500,
+        "asOf": "2026-10-26T19:59:00.000Z"
+      }
+    ],
+    "missing": [],
+    "source": "twelvedata",
+    "isDelayed": true,
+    "asOf": "2026-10-26T19:59:00.000Z"
+  },
+  "responseTime": "12ms"
+}

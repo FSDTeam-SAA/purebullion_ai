@@ -1,0 +1,12 @@
+{
+  "statusCode": 503,
+  "success": false,
+  "code": "DATA_UNAVAILABLE",
+  "message": "Market data is currently unavailable",
+  "errorSources": [
+    {
+      "path": "",
+      "message": "Market data is currently unavailable"
+    }
+  ]
+}

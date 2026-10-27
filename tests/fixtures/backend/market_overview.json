@@ -1,0 +1,117 @@
+{
+  "_note": "Illustrative values in the documented response shape (ai-data.service.ts); live call returned 503 on the demo key.",
+  "statusCode": 200,
+  "success": true,
+  "message": "Market overview fetched successfully",
+  "data": {
+    "indices": [
+      {
+        "symbol": "SPY",
+        "label": "S&P 500 (SPY)",
+        "price": 681.12,
+        "change": -2.31,
+        "percentChange": -0.338,
+        "volume": 61234500,
+        "asOf": "2026-10-26T19:59:00.000Z"
+      },
+      {
+        "symbol": "QQQ",
+        "label": "NASDAQ 100 (QQQ)",
+        "price": 612.48,
+        "change": -4.02,
+        "percentChange": -0.6521,
+        "volume": 40211800,
+        "asOf": "2026-10-26T19:59:00.000Z"
+      },
+      {
+        "symbol": "DIA",
+        "label": "DOW Jones (DIA)",
+        "price": 468.9,
+        "change": 0.85,
+        "percentChange": 0.1816,
+        "volume": 3120400,
+        "asOf": "2026-10-26T19:59:00.000Z"
+      },
+      {
+        "symbol": "IWM",
+        "label": "Russell 2000 (IWM)",
+        "price": 246.3,
+        "change": -1.12,
+        "percentChange": -0.4527,
+        "volume": 28411000,
+        "asOf": "2026-10-26T19:59:00.000Z"
+      },
+      {
+        "symbol": "VXX",
+        "label": "VIX Volatility (VXX)",
+        "price": 38.42,
+        "change": 0.91,
+        "percentChange": 2.426,
+        "volume": 9120300,
+        "asOf": "2026-10-26T19:59:00.000Z"
+      },
+      {
+        "symbol": "TLT",
+        "label": "20Y Treasury (TLT)",
+        "price": 91.05,
+        "change": 0.22,
+        "percentChange": 0.2422,
+        "volume": 22010400,
+        "asOf": "2026-10-26T19:59:00.000Z"
+      }
+    ],
+    "sectors": [
+      {
+        "symbol": "XLK",
+        "sectorName": "Technology",
+        "price": 285.6,
+        "change": -2.9,
+        "percentChange": -1.0052,
+        "asOf": "2026-10-26T19:59:00.000Z"
+      },
+      {
+        "symbol": "XLF",
+        "sectorName": "Financials",
+        "price": 53.12,
+        "change": 0.31,
+        "percentChange": 0.587,
+        "asOf": "2026-10-26T19:59:00.000Z"
+      },
+      {
+        "symbol": "XLV",
+        "sectorName": "Health Care",
+        "price": 146.2,
+        "change": 0.45,
+        "percentChange": 0.3087,
+        "asOf": "2026-10-26T19:59:00.000Z"
+      },
+      {
+        "symbol": "XLE",
+        "sectorName": "Energy",
+        "price": 88.4,
+        "change": 1.02,
+        "percentChange": 1.1673,
+        "asOf": "2026-10-26T19:59:00.000Z"
+      }
+    ],
+    "marketStatus": {
+      "isOpen": false,
+      "exchange": "NYSE",
+      "timeToOpen": "13:31:00",
+      "timeToClose": null
+    },
+    "missing": [
+      "XLY",
+      "XLP",
+      "XLI",
+      "XLB",
+      "XLU",
+      "XLRE",
+      "XLC"
+    ],
+    "source": "twelvedata",
+    "isDelayed": true,
+    "asOf": "2026-10-26T19:59:00.000Z"
+  },
+  "responseTime": "12ms"
+}

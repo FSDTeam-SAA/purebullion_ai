@@ -1,0 +1,12 @@
+{
+  "statusCode": 404,
+  "success": false,
+  "code": "SYMBOL_NOT_FOUND",
+  "message": "Symbol not found: ZZZZ",
+  "errorSources": [
+    {
+      "path": "",
+      "message": "Symbol not found: ZZZZ"
+    }
+  ]
+}
