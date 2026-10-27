@@ -1,0 +1,19 @@
+{
+  "statusCode": 200,
+  "success": true,
+  "message": "Profile fetched successfully",
+  "data": {
+    "symbol": "AAPL",
+    "name": "Apple Inc.",
+    "sector": "Technology",
+    "industry": "Consumer Electronics",
+    "description": "Apple Inc. is a technology company that designs, manufactures, and markets consumer electronics, personal computers, tablets, wearables, accessories, and relate…",
+    "exchange": "NASDAQ",
+    "country": "United States",
+    "website": "https://www.apple.com",
+    "retrievedAt": "2026-10-27T03:53:41.530Z",
+    "marketCap": 5019084443800,
+    "source": "twelvedata"
+  },
+  "responseTime": "861ms"
+}

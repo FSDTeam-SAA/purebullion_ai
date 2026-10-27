@@ -1,0 +1,52 @@
+{
+  "statusCode": 200,
+  "success": true,
+  "message": "Signals fetched successfully",
+  "data": {
+    "items": [
+      {
+        "signalId": "PB-2481",
+        "symbol": "NVDA",
+        "companyName": "NVIDIA Corp",
+        "assetType": "Stock",
+        "type": "BUY",
+        "direction": "Long",
+        "status": "OPEN",
+        "entry": 182.42,
+        "target": 215,
+        "stopLoss": 173.3,
+        "lastExit": null,
+        "returnPct": null,
+        "riskReward": "1 : 2.44",
+        "typicalHold": "3-10 sessions",
+        "openedAt": "2026-10-23T14:30:00.000Z",
+        "closedAt": null,
+        "updatedAt": "2026-10-23T14:30:05.000Z",
+        "rationaleTitle": "Breakout from a multi-week base on rising volume.",
+        "signalRationale": "Close above prior range high with 1.9x average volume.",
+        "ruleHits": {
+          "conditionDetails": {
+            "marketConditionAtPublication": "Risk-On · score 72",
+            "momentum": "Accelerating across all three lookbacks",
+            "technicalConfirmation": "Close above the prior range high on 1.9x average volume",
+            "relativeStrength": "Top decile vs sector",
+            "volatilityRegime": "Contained · ATR 2.4% of price",
+            "liquidity": "Median dollar volume 5.2x the minimum floor"
+          },
+          "marketCondition": "Risk-On",
+          "priceBehavior": "Breakout",
+          "momentum": "Strong",
+          "liquidity": "High",
+          "risk": "Low",
+          "setup": "Retest hold"
+        }
+      }
+    ],
+    "counts": {
+      "new": 0,
+      "open": 2,
+      "closed": 1
+    }
+  },
+  "responseTime": "1ms"
+}

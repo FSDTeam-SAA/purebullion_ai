@@ -1,0 +1,41 @@
+{
+  "statusCode": 200,
+  "success": true,
+  "message": "History fetched successfully",
+  "data": {
+    "symbol": "AAPL",
+    "interval": "1day",
+    "currency": "USD",
+    "exchangeTimezone": "America/New_York",
+    "bars": [
+      {
+        "datetime": "2026-10-26",
+        "open": 343.92001,
+        "high": 347.089996,
+        "low": 341.029999,
+        "close": 343.91,
+        "volume": 42667300
+      },
+      {
+        "datetime": "2026-10-23",
+        "open": 349.12,
+        "high": 351.73001,
+        "low": 345.75,
+        "close": 347.73001,
+        "volume": 39539700
+      },
+      {
+        "datetime": "2026-10-22",
+        "open": 344.94,
+        "high": 348.35999,
+        "low": 342.28,
+        "close": 348.22,
+        "volume": 46898900
+      }
+    ],
+    "source": "twelvedata",
+    "isDelayed": true,
+    "asOf": "2026-10-26T00:00:00.000Z"
+  },
+  "responseTime": "322ms"
+}

@@ -1,0 +1,32 @@
+{
+  "statusCode": 200,
+  "success": true,
+  "message": "Earnings fetched successfully",
+  "data": {
+    "mode": "symbol",
+    "symbol": "AAPL",
+    "items": [
+      {
+        "symbol": "AAPL",
+        "companyName": "Apple Inc.",
+        "date": "2026-04-30",
+        "time": "AMC",
+        "epsEstimate": 1.94,
+        "epsActual": 2.01,
+        "revenueEstimate": null
+      },
+      {
+        "symbol": "AAPL",
+        "companyName": "Apple Inc.",
+        "date": "2026-07-30",
+        "time": "AMC",
+        "epsEstimate": 1.89,
+        "epsActual": 2.02,
+        "revenueEstimate": null
+      }
+    ],
+    "source": "twelvedata",
+    "retrievedAt": "2026-10-27T03:53:42.589Z"
+  },
+  "responseTime": "311ms"
+}

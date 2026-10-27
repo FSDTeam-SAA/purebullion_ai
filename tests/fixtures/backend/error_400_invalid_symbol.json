@@ -1,0 +1,12 @@
+{
+  "statusCode": 400,
+  "success": false,
+  "code": "INVALID_SYMBOL",
+  "message": "Invalid symbol: \"12AB\". Expected uppercase ticker matching ^[A-Z][A-Z.-]{0,9}$",
+  "errorSources": [
+    {
+      "path": "",
+      "message": "Invalid symbol: \"12AB\". Expected uppercase ticker matching ^[A-Z][A-Z.-]{0,9}$"
+    }
+  ]
+}

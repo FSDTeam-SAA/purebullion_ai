@@ -1,0 +1,12 @@
+{
+  "statusCode": 404,
+  "success": false,
+  "code": "SIGNAL_NOT_FOUND",
+  "message": "Signal not found: PB-0000",
+  "errorSources": [
+    {
+      "path": "",
+      "message": "Signal not found: PB-0000"
+    }
+  ]
+}

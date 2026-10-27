@@ -1,0 +1,32 @@
+{
+  "_note": "Illustrative values in the documented response shape (ai-data.service.ts); live call returned 503 on the demo key.",
+  "statusCode": 200,
+  "success": true,
+  "message": "Movers fetched successfully",
+  "data": {
+    "direction": "losers",
+    "universe": [
+      "AAPL",
+      "MSFT",
+      "NVDA",
+      "XOM"
+    ],
+    "universeSize": 4,
+    "items": [
+      {
+        "symbol": "NVDA",
+        "name": "NVIDIA Corporation",
+        "price": 176.1,
+        "change": -3.4,
+        "percentChange": -1.8942,
+        "volume": 190220100,
+        "asOf": "2026-10-26T19:59:00.000Z"
+      }
+    ],
+    "missing": [],
+    "source": "twelvedata",
+    "isDelayed": true,
+    "asOf": "2026-10-26T19:59:00.000Z"
+  },
+  "responseTime": "12ms"
+}
