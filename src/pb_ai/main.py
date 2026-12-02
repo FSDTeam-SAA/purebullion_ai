@@ -1,6 +1,5 @@
 """FastAPI app factory."""
 
-import utils.session
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
