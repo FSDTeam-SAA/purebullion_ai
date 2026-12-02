@@ -10,7 +10,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
 COPY prompts ./prompts
 COPY alembic ./alembic
-COPY alembic.ini ./
+COPY alembic.ini README.md ./
 RUN uv sync --frozen --no-dev
 
 RUN useradd --system --uid 10001 app
