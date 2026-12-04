@@ -109,11 +109,9 @@ host-port settings used by Compose.
   URLs. The resources must share a workspace and region with the service to use these URLs.
   [Render Postgres connections](https://render.com/tutorials/postgres-on-render/connection-strings) ·
   [Render Key Value connections](https://render.com/docs/key-value#connect-to-your-key-value-instance)
-- Run `alembic upgrade head` on the production database before serving requests. On plans with
-  a pre-deploy command, use it to run migrations. For a Docker service without pre-deploy support,
-  run migrations as part of the Docker start command with
-  `sh -c 'alembic upgrade head && exec uvicorn pb_ai.main:app --host 0.0.0.0 --port "${PORT:-8000}" --proxy-headers'`.
-  [Render deploy commands](https://render.com/docs/deploys#deploy-steps)
+- Leave Render's **Docker Command** setting blank so it uses the Dockerfile's default command.
+  The default runs `alembic upgrade head`, then starts the API on Render's `PORT`.
+  [Render Docker settings](https://render.com/docs/docker#building-from-a-dockerfile)
 - Set the AI health check path to `/health/ready`. After deployment, verify that both dependencies
   report `true`. Check `PB_AI_BASE_URL`, the matching service tokens, and the tier mapping in the
   [backend integration contract](docs/BACKEND_AI_INTEGRATION.md#2-config-and-credentials).
