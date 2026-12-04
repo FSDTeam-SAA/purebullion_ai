@@ -9,6 +9,7 @@ failed and interrupted ones.
 import json
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -64,7 +65,7 @@ class ChatService:
 
     async def history(self, caller: Caller, conversation_id: uuid.UUID) -> list[MessageRecord]:
         await self.check_access(caller, conversation_id)
-        return await self._repo.list_messages(conversation_id)
+        return await self._read_history(conversation_id)
 
     async def stream(
         self, caller: Caller, conversation_id: uuid.UUID | None, message: str
@@ -136,15 +137,24 @@ class ChatService:
                     )
 
     async def _load_history(self, conversation_id: uuid.UUID) -> list[ChatMessage]:
-        records = await self._repo.list_messages(
+        records = await self._read_history(
             conversation_id, last=self._settings.assistant_history_messages
         )
         return [
-            ChatMessage(
-                "user" if r.role == "user" else "assistant", compliance.strip_disclaimer(r.content)
-            )
+            ChatMessage("user" if r.role == "user" else "assistant", r.content)
             for r in records
             if r.role in ("user", "assistant") and r.content
+        ]
+
+    async def _read_history(
+        self, conversation_id: uuid.UUID, *, last: int | None = None
+    ) -> list[MessageRecord]:
+        records = await self._repo.list_messages(conversation_id, last=last)
+        return [
+            replace(record, content=compliance.strip_disclaimer(record.content))
+            if record.role == "assistant" and record.disclaimer_version
+            else record
+            for record in records
         ]
 
     async def _store(self, caller: Caller, conversation_id: uuid.UUID, result: TurnResult) -> int:
@@ -163,7 +173,6 @@ class ChatService:
                 input_tokens=result.usage.input_tokens,
                 output_tokens=result.usage.output_tokens,
                 guardrail_flags=result.flags,
-                disclaimer_version=compliance.DISCLAIMER_VERSION,
             )
         )
 

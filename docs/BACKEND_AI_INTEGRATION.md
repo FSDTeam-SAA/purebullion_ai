@@ -161,7 +161,7 @@ Response `200 text/event-stream`. Events in order:
 | Event | Data | Client handling |
 |---|---|---|
 | `meta` | `{conversation_id}` | First event. Store the id for follow-ups |
-| `token` | `{text}` | Append to the answer. The last token is the disclaimer |
+| `token` | `{text}` | Append to the answer |
 | `tool_call` | `{name, status}` | `started` / `completed` / `failed`. Show "Fetching quote…" |
 | `replace` | `{text}` | **Replace the entire displayed answer** with `text` (guardrails rewrote it) |
 | `done` | `{conversation_id, message_id, replaced, usage:{input_tokens, output_tokens}}` | Last event on success |
@@ -172,6 +172,7 @@ The `403`/`429`/`404` errors happen **before** the stream starts, as normal JSON
 ### 3.5 `GET /v1/chat/conversations/{conversation_id}`
 
 Same `X-User-Id` / `X-User-Tier` headers. Returns only the caller's own conversations (otherwise `404`).
+Assistant messages from earlier versions are returned with the footer removed from `content`.
 ```json
 {
   "conversation_id": "uuid",
@@ -335,7 +336,7 @@ Required backend env: `AI_SERVICE_TOKEN`, `MARKET_DATA_IS_DELAYED`, `AI_MOVERS_U
 ## 7. Compliance rules (non-negotiable)
 
 1. No publishing without an explicit admin action. AI output is always a draft.
-2. The disclaimer is added by code and is never editable or removable in the dashboard.
+2. The service supplies the disclaimer for briefings and signal rationales. Display it as read-only.
 3. Signals are read-only to the AI. Only an admin "apply" action may write `signalRationale`.
 4. `X-User-Id` / `X-User-Tier` come from the authenticated user, never from client input.
 5. Don't log chat messages, generated content, or tool payloads at info level. Never log tokens.

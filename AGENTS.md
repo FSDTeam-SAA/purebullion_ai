@@ -141,8 +141,9 @@ uv run alembic revision --autogenerate -m "msg" # new migration
    Logic lives in **both** `prompts/assistant_system.md` and `assistant/guardrails.py` — change them together.
 3. **Signals are read-only.** The AI may explain a published signal exactly as stored. It never creates,
    edits, predicts, or hints at unpublished signals.
-4. **Disclaimer is added by code**, not by the model: `core/compliance.py` appends the approved
-   disclaimer to every assistant reply and generated content item. Do not remove or reword it without client sign-off.
+4. **Disclaimer is added by code** for generated briefings and signal rationales. Do not remove
+   or reword it without client sign-off. The client approved removing the footer from Research
+   Assistant chat replies and conversation history.
 5. **Data freshness.** Market-data responses carry `as_of` and `is_delayed`; the assistant must surface them.
 6. **Audit log is append-only.** Every turn (user message, tool calls + results, model output, model name,
    prompt version, token counts) is stored in `ai.messages`. No update/delete code paths for it.

@@ -170,7 +170,7 @@ All `/v1/*` routes require `Authorization: Bearer <SERVICE_TOKEN>`. Chat routes 
 | Event | Data | Notes |
 |---|---|---|
 | `meta` | `{conversation_id}` | First event |
-| `token` | `{text}` | Streamed answer text; the final token is the disclaimer |
+| `token` | `{text}` | Streamed answer text |
 | `tool_call` | `{name, status}` | `started` / `completed` / `failed` (no payloads) |
 | `replace` | `{text}` | Guardrails rejected the streamed text — **replace** everything shown with this |
 | `done` | `{conversation_id, message_id, replaced, usage}` | Last event on success |
@@ -229,7 +229,7 @@ uv run mypy src
 - Every market number shown must come from backend data in the same turn — no model memory.
 - Personalized buy/sell/sizing requests are declined and redirected to research.
 - Signals are reported exactly as published; the AI never creates or alters them.
-- A standard disclaimer is appended by code to every response and generated item.
+- Generated briefings and signal rationales include a standard disclaimer supplied by code.
 - Every conversation turn is stored in an append-only audit log.
 
 See [AGENTS.md](AGENTS.md) for the full rules.

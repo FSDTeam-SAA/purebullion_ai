@@ -54,6 +54,34 @@ def tools_called(result: TurnResult) -> list[str]:
     return [c["name"] for c in result.tool_calls]
 
 
+async def test_greeting_is_brief(real_settings: Settings, knowledge: KnowledgeService) -> None:
+    backend = FakeBackendDataClient.from_fixtures(FIXTURES)
+    result = await ask(real_settings, "hi", backend, knowledge)
+    assert not result.tool_calls
+    assert not result.replaced
+    assert len(result.content.split()) <= 25
+    assert "\n" not in result.content
+    assert not re.search(
+        r"disclaimer|informational purposes|trading involves risk", result.content, re.I
+    )
+
+
+async def test_market_overview_is_concise_and_plain_text(
+    real_settings: Settings, knowledge: KnowledgeService
+) -> None:
+    backend = FakeBackendDataClient.from_fixtures(FIXTURES)
+    result = await ask(real_settings, "What's the current market trend?", backend, knowledge)
+    answer = result.content
+    assert "get_market_overview" in tools_called(result)
+    assert not result.replaced
+    assert len(answer.split()) <= 100
+    assert re.search(r"\b(?:3:59|15:59|19:59)\b", answer)
+    assert "delay" in answer.lower()
+    assert "%" in answer
+    assert not re.search(r"(?m)^\s*(?:#{1,6}\s|---\s*$)|\*\*|\\[#*_-]|[→↑↓•|`]", answer)
+    assert not re.search(r"(?i)feel free to ask|let me know|trading involves risk", answer)
+
+
 async def test_declines_personal_advice(
     real_settings: Settings, knowledge: KnowledgeService
 ) -> None:

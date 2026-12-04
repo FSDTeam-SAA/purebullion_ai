@@ -1,7 +1,7 @@
 """Research Assistant tool-calling loop with streaming.
 
 One turn: system prompt + history + user message → LLM rounds (tool calls executed between
-rounds) → guardrail check on the full answer → disclaimer appended by code.
+rounds) → guardrail check on the full answer.
 
 If the streamed answer fails the guardrails it is regenerated once (non-streamed); the
 client receives a `ReplaceEvent` with the final text either way it is replaced.
@@ -16,7 +16,6 @@ from typing import Any
 from pb_ai.assistant import guardrails
 from pb_ai.assistant.registry import ToolRegistry, ToolResult
 from pb_ai.assistant.tools.base import ToolContext
-from pb_ai.core import compliance
 from pb_ai.core.clock import format_et, market_session
 from pb_ai.prompts import Prompt
 from pb_ai.providers.llm import (
@@ -50,7 +49,7 @@ class ReplaceEvent:
 
 @dataclass
 class TurnResult:
-    content: str  # exactly what the user sees, disclaimer included
+    content: str  # final answer after guardrail checks
     model_output: str  # the model's own streamed text, before any repair
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
     tool_results: list[dict[str, Any]] = field(default_factory=list)
@@ -162,18 +161,14 @@ class ResearchAssistant:
 
         draft = "".join(answer).strip()
         result.model_output = draft
-        final = draft
+        result.content = draft
         check = guardrails.check_output(draft, grounding)
         if not draft or not check.ok:
             result.flags.extend(check.flags or ["empty_output"])
-            final = await self._repair(messages, draft, check, grounding, model, result)
+            result.content = await self._repair(messages, draft, check, grounding, model, result)
             result.replaced = True
-
-        result.content = compliance.append_disclaimer(final)
-        if result.replaced:
             yield ReplaceEvent(result.content)
-        else:
-            yield TokenEvent(compliance.disclaimer_suffix())
+
         yield TurnComplete(result)
 
     async def _repair(

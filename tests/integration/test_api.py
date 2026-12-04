@@ -6,7 +6,11 @@ import pytest
 
 from pb_ai.container import Container
 from pb_ai.core import compliance
-from pb_ai.db.repositories import InMemoryContentRepository, InMemoryConversationRepository
+from pb_ai.db.repositories import (
+    InMemoryContentRepository,
+    InMemoryConversationRepository,
+    MessageRecord,
+)
 from pb_ai.providers.fakes import FakeLLMProvider, fake_tool_call
 from tests.conftest import SERVICE_TOKEN, auth_headers
 from tests.unit.test_content import GOOD_RATIONALE, briefing_json
@@ -68,7 +72,7 @@ async def test_chat_stream_and_audit_log(
     assert names[-1] == "done"
     assert ("tool_call", {"name": "get_quote", "status": "completed"}) in events
     text = "".join(d["text"] for e, d in events if e == "token")
-    assert text == compliance.append_disclaimer("AAPL is at $343.91 as of 3:59 PM ET, delayed.")
+    assert text == "AAPL is at $343.91 as of 3:59 PM ET, delayed."
 
     repo = container.conversations
     assert isinstance(repo, InMemoryConversationRepository)
@@ -78,8 +82,8 @@ async def test_chat_stream_and_audit_log(
     assert assistant_row.tool_results
     assert assistant_row.tool_results[0]["payload"]["price"] == 343.91
     assert assistant_row.prompt_name == "assistant_system"
-    assert assistant_row.prompt_version == "1.0.0"
-    assert assistant_row.disclaimer_version == compliance.DISCLAIMER_VERSION
+    assert assistant_row.prompt_version == "1.1.0"
+    assert assistant_row.disclaimer_version is None
     assert assistant_row.input_tokens == 20
 
 
@@ -92,7 +96,6 @@ async def test_conversation_continues_and_history_is_owner_only(
     status, _ = await chat(client, "second", conversation_id=conv_id)
     assert status == 200
 
-    # History sent to the model excludes the disclaimer.
     history = [(m.role, m.content) for m in llm.stream_requests[1][1:-1]]
     assert history == [("user", "first"), ("assistant", "First answer.")]
 
@@ -107,6 +110,37 @@ async def test_conversation_continues_and_history_is_owner_only(
     assert status == 404
 
 
+async def test_legacy_chat_footer_is_hidden_without_editing_audit_log(
+    client: httpx.AsyncClient, container: Container, llm: FakeLLMProvider
+) -> None:
+    repo = container.conversations
+    assert isinstance(repo, InMemoryConversationRepository)
+    user_id = "user-1"
+    conv_id = await repo.create_conversation(user_id)
+    original = compliance.append_disclaimer("First answer.")
+    await repo.append_message(
+        MessageRecord(
+            conv_id,
+            user_id,
+            "assistant",
+            original,
+            disclaimer_version=compliance.DISCLAIMER_VERSION,
+        )
+    )
+
+    response = await client.get(f"/v1/chat/conversations/{conv_id}", headers=auth_headers())
+    assert response.status_code == 200
+    [message] = response.json()["messages"]
+    assert message["content"] == "First answer."
+
+    llm.stream_script = ["Second answer."]
+    status, _ = await chat(client, "Follow up", conversation_id=str(conv_id))
+    assert status == 200
+    assert llm.stream_requests[0][1].content == "First answer."
+    assert repo.messages[0].content == original
+    assert repo.messages[0].disclaimer_version == compliance.DISCLAIMER_VERSION
+
+
 async def test_ungrounded_answer_is_replaced_over_sse(
     client: httpx.AsyncClient, llm: FakeLLMProvider
 ) -> None:
@@ -114,7 +148,7 @@ async def test_ungrounded_answer_is_replaced_over_sse(
     llm.completions = ["Quote data was not retrieved, so I can't give a price right now."]
     _, events = await chat(client, "AAPL?")
     [(_, replace)] = [(e, d) for e, d in events if e == "replace"]
-    assert "999.99" not in replace["text"]
+    assert replace["text"] == "Quote data was not retrieved, so I can't give a price right now."
     assert events[-1][1]["replaced"] is True
 
 

@@ -10,7 +10,6 @@ from pb_ai.assistant.agent import (
 )
 from pb_ai.assistant.registry import default_registry
 from pb_ai.assistant.tools.base import ToolContext
-from pb_ai.core import compliance
 from pb_ai.core.errors import DataUnavailableError
 from pb_ai.prompts import load_prompt
 from pb_ai.providers.fakes import FakeBackendDataClient, FakeLLMProvider, fake_tool_call
@@ -34,7 +33,7 @@ def result_of(events: list[AgentEvent]) -> TurnResult:
     return last.result
 
 
-async def test_grounded_answer_streams_and_gets_disclaimer(ctx: ToolContext) -> None:
+async def test_grounded_answer_streams_as_written(ctx: ToolContext) -> None:
     llm = FakeLLMProvider(
         stream_script=[
             [
@@ -54,10 +53,9 @@ async def test_grounded_answer_streams_and_gets_disclaimer(ctx: ToolContext) -> 
         ("get_quote", "completed"),
     ]
     tokens = "".join(e.text for e in events if isinstance(e, TokenEvent))
-    assert tokens.endswith(compliance.disclaimer_suffix())
     result = result_of(events)
     assert not result.replaced
-    assert result.content == compliance.append_disclaimer(result.model_output)
+    assert tokens == result.content == result.model_output
     assert [r["ok"] for r in result.tool_results] == [False, True]
     assert result.usage.input_tokens == 20
     # Tool results were fed back to the model on the second round.
@@ -84,7 +82,7 @@ async def test_ungrounded_answer_is_repaired(ctx: ToolContext) -> None:
     [replace] = [e for e in events if isinstance(e, ReplaceEvent)]
     result = result_of(events)
     assert result.replaced
-    assert replace.text == compliance.append_disclaimer("AAPL is at $343.91 as of 3:59 PM ET.")
+    assert replace.text == result.content == "AAPL is at $343.91 as of 3:59 PM ET."
     assert result.model_output == "AAPL is at $351.20."
     assert "ungrounded_number:$351.20" in result.flags
     assert "repaired" in result.flags
@@ -98,7 +96,7 @@ async def test_failed_repair_falls_back_to_safe_message(ctx: ToolContext) -> Non
         completions=["Still $250."],
     )
     result = result_of(await run(make_agent(llm), ctx, "NVDA?"))
-    assert result.content == compliance.append_disclaimer(guardrails.SAFE_FALLBACK)
+    assert result.content == guardrails.SAFE_FALLBACK
     assert "fallback" in result.flags
     assert any(f.startswith("advice_language:") for f in result.flags)
 
