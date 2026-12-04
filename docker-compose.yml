@@ -1,3 +1,11 @@
+x-ai-app: &ai-app
+  build: .
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql://purebullion:purebullion@postgres:5432/purebullion
+    REDIS_URL: redis://redis:6379/0
+  profiles: ["app"]
+
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -6,47 +14,45 @@ services:
       POSTGRES_PASSWORD: purebullion
       POSTGRES_DB: purebullion
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${PB_AI_POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U purebullion"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "purebullion", "-d", "purebullion"]
       interval: 5s
       retries: 10
 
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:${PB_AI_REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       retries: 10
 
-  api:
-    build: .
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql+asyncpg://purebullion:purebullion@postgres:5432/purebullion
-      REDIS_URL: redis://redis:6379/0
-    ports:
-      - "8000:8000"
+  migrate:
+    <<: *ai-app
+    command: ["alembic", "upgrade", "head"]
     depends_on:
       postgres: { condition: service_healthy }
+
+  api:
+    <<: *ai-app
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-    profiles: ["app"]
 
   worker:
-    build: .
+    <<: *ai-app
     command: ["celery", "-A", "pb_ai.worker", "worker", "-l", "info"]
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql+asyncpg://purebullion:purebullion@postgres:5432/purebullion
-      REDIS_URL: redis://redis:6379/0
     depends_on:
+      migrate: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-    profiles: ["app"]
 
   beat:
     build: .

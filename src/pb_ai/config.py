@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -65,6 +65,14 @@ class Settings(BaseSettings):
     # Content generation (drafts only — never auto-published)
     briefing_schedule_enabled: bool = False
     market_timezone: str = "America/New_York"
+
+    @field_validator("database_url")
+    @classmethod
+    def use_asyncpg_driver(cls, value: str) -> str:
+        scheme, separator, address = value.partition("://")
+        if separator and scheme in {"postgres", "postgresql"}:
+            return f"postgresql+asyncpg://{address}"
+        return value
 
     def tier_limit(self, tier: str) -> int | None:
         return self.tier_limits_json.get(tier.lower())

@@ -17,6 +17,14 @@ from pb_ai.core.rate_limit import InMemoryRateLimiter, enforce_chat_limit
 from pb_ai.prompts import load_prompt, parse_prompt
 from pb_ai.rag.chunking import chunk_text
 
+
+@pytest.mark.parametrize("scheme", ["postgres", "postgresql", "postgresql+asyncpg"])
+def test_database_url_uses_asyncpg(scheme: str) -> None:
+    address = "user:encoded%40password@postgres:5432/purebullion"
+    settings = Settings(database_url=f"{scheme}://{address}")
+    assert settings.database_url == f"postgresql+asyncpg://{address}"
+
+
 # ─── Prompts ─────────────────────────────────────────────────────────────
 
 

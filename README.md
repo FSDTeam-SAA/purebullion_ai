@@ -38,6 +38,16 @@ Redis · Celery · OpenAI SDK · httpx · structlog · pytest · ruff · mypy
 
 ## Quick start
 
+With Docker, create `.env` from `.env.example`, fill in the relevant settings, and start the API.
+Compose starts PostgreSQL and Redis, runs migrations, then starts the API on `localhost:8000`.
+
+```bash
+docker compose up -d --build api
+curl --fail http://localhost:8000/health/ready
+```
+
+For a host-run API, start the datastores in Docker and run the application commands on the host.
+
 ```bash
 # 1. Install
 uv sync
@@ -57,9 +67,14 @@ uv run celery -A pb_ai.worker worker -l info     # background jobs
 uv run celery -A pb_ai.worker beat -l info       # scheduled briefings
 ```
 
+If host ports `5432` or `6379` are occupied, set `PB_AI_POSTGRES_PORT` or `PB_AI_REDIS_PORT`
+in `.env`. For a host-run API, use those ports in `DATABASE_URL` and `REDIS_URL` as well.
+Containers use the Compose service names and container ports.
+
 ## Environment variables
 
-All config is read by `pb_ai.config.Settings`; `.env.example` lists every variable with defaults.
+Application settings are read by `pb_ai.config.Settings`. `.env.example` also lists the
+host-port settings used by Compose.
 
 | Variable | Description |
 |---|---|
@@ -76,8 +91,9 @@ All config is read by `pb_ai.config.Settings`; `.env.example` lists every variab
 | `LLM_MODEL_CONTENT` | Model for briefings / rationales |
 | `LLM_TEMPERATURE` / `LLM_TIMEOUT_S` | Sampling temperature / request timeout |
 | `EMBEDDING_MODEL` / `EMBEDDING_DIMENSIONS` | Embedding model; dimensions must match the migration (`1536`) |
-| `DATABASE_URL` | `postgresql+asyncpg://user:pass@host:5432/db` |
+| `DATABASE_URL` | PostgreSQL URL. Render's standard internal `postgresql://` URL is accepted |
 | `REDIS_URL` | `redis://localhost:6379/0` |
+| `PB_AI_POSTGRES_PORT` / `PB_AI_REDIS_PORT` | Compose host ports, default `5432` / `6379` |
 | `TIER_LIMITS_JSON` | Per-tier message limits per window, e.g. `{"basic": 20, "pro": 100}` (values TBD). Tiers not listed have no assistant access |
 | `TIER_MODELS_JSON` | Optional per-tier model override, e.g. `{"pro": "gpt-4o"}` |
 | `RATE_LIMIT_WINDOW_S` | Rate-limit window (default `86400`) |
@@ -86,6 +102,21 @@ All config is read by `pb_ai.config.Settings`; `.env.example` lists every variab
 | `RAG_CHUNK_CHARS` / `RAG_CHUNK_OVERLAP_CHARS` | Knowledge-base chunking |
 | `BRIEFING_SCHEDULE_ENABLED` | Enable Celery beat briefing drafts (default `false`) |
 | `MARKET_TIMEZONE` | `America/New_York` |
+
+## Render deployment
+
+- Set `DATABASE_URL` and `REDIS_URL` on the AI service to the PostgreSQL and Key Value internal
+  URLs. The resources must share a workspace and region with the service to use these URLs.
+  [Render Postgres connections](https://render.com/tutorials/postgres-on-render/connection-strings) ·
+  [Render Key Value connections](https://render.com/docs/key-value#connect-to-your-key-value-instance)
+- Run `alembic upgrade head` on the production database before serving requests. On plans with
+  a pre-deploy command, use it to run migrations. For a Docker service without pre-deploy support,
+  run migrations as part of the Docker start command with
+  `sh -c 'alembic upgrade head && exec uvicorn pb_ai.main:app --host 0.0.0.0 --port "${PORT:-8000}" --proxy-headers'`.
+  [Render deploy commands](https://render.com/docs/deploys#deploy-steps)
+- Set the AI health check path to `/health/ready`. After deployment, verify that both dependencies
+  report `true`. Check `PB_AI_BASE_URL`, the matching service tokens, and the tier mapping in the
+  [backend integration contract](docs/BACKEND_AI_INTEGRATION.md#2-config-and-credentials).
 
 ## API
 
