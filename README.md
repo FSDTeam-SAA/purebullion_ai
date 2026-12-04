@@ -38,11 +38,14 @@ Redis · Celery · OpenAI SDK · httpx · structlog · pytest · ruff · mypy
 
 ## Quick start
 
-With Docker, create `.env` from `.env.example`, fill in the relevant settings, and start the API.
-Compose starts PostgreSQL and Redis, runs migrations, then starts the API on `localhost:8000`.
+With Docker, create `.env` from `.env.example` and fill in `POSTGRES_PASSWORD` and the application
+settings. Build the image locally, then start the stack. The VPS uses the same Compose file and
+pulls the image from Docker Hub.
 
 ```bash
-docker compose up -d --build api
+docker buildx build --load -t tauhidhasansaa/purebullion-ai:latest .
+docker compose pull postgres redis
+docker compose up -d --wait --pull never
 curl --fail http://localhost:8000/health/ready
 ```
 
@@ -67,9 +70,10 @@ uv run celery -A pb_ai.worker worker -l info     # background jobs
 uv run celery -A pb_ai.worker beat -l info       # scheduled briefings
 ```
 
-If host ports `5432` or `6379` are occupied, set `PB_AI_POSTGRES_PORT` or `PB_AI_REDIS_PORT`
-in `.env`. For a host-run API, use those ports in `DATABASE_URL` and `REDIS_URL` as well.
-Containers use the Compose service names and container ports.
+If host ports `5432`, `6379`, or `8000` are occupied, set `PB_AI_POSTGRES_PORT`, `PB_AI_REDIS_PORT`,
+or `PB_AI_API_PORT` in `.env`. For a host-run API, use the configured PostgreSQL password and
+host ports in `DATABASE_URL` and `REDIS_URL`. Containers use the Compose service names and
+container ports.
 
 ## Environment variables
 
@@ -93,7 +97,8 @@ host-port settings used by Compose.
 | `EMBEDDING_MODEL` / `EMBEDDING_DIMENSIONS` | Embedding model; dimensions must match the migration (`1536`) |
 | `DATABASE_URL` | PostgreSQL URL. Render's standard internal `postgresql://` URL is accepted |
 | `REDIS_URL` | `redis://localhost:6379/0` |
-| `PB_AI_POSTGRES_PORT` / `PB_AI_REDIS_PORT` | Compose host ports, default `5432` / `6379` |
+| `POSTGRES_PASSWORD` | Compose PostgreSQL password. Use hexadecimal characters and keep the same value for an existing database volume |
+| `PB_AI_API_PORT` / `PB_AI_POSTGRES_PORT` / `PB_AI_REDIS_PORT` | Compose loopback ports, default `8000` / `5432` / `6379` |
 | `TIER_LIMITS_JSON` | Per-tier message limits per window, e.g. `{"basic": 20, "pro": 100}` (values TBD). Tiers not listed have no assistant access |
 | `TIER_MODELS_JSON` | Optional per-tier model override, e.g. `{"pro": "gpt-4o"}` |
 | `RATE_LIMIT_WINDOW_S` | Rate-limit window (default `86400`) |
@@ -115,6 +120,33 @@ host-port settings used by Compose.
 - Set the AI health check path to `/health/ready`. After deployment, verify that both dependencies
   report `true`. Check `PB_AI_BASE_URL`, the matching service tokens, and the tier mapping in the
   [backend integration contract](docs/BACKEND_AI_INTEGRATION.md#2-config-and-credentials).
+
+## VPS deployment without a checkout
+
+Copy `docker-compose.yml` and `.env.example` to the VPS. Rename the example to `.env` and set
+`APP_ENV=production`, the service credentials, tier limits, and a hexadecimal `POSTGRES_PASSWORD`
+for a new database. Compose sets the internal PostgreSQL and Redis URLs and stores their data in
+Docker volumes.
+
+Publish the image to Docker Hub from a machine with the source and registry access. Use the VPS
+architecture for `--platform`, such as `linux/amd64` for an x86-64 VPS.
+
+```bash
+docker buildx build --platform linux/amd64 --push -t tauhidhasansaa/purebullion-ai:latest .
+```
+
+Start the services from the directory containing the VPS files. Sign in to Docker Hub on the
+VPS first if the image is private. The migration container exits after a successful upgrade.
+The API, worker, and scheduler run continuously.
+
+```bash
+docker compose pull
+docker compose up -d --wait --pull never
+curl --fail http://127.0.0.1:8000/health/ready
+```
+
+If NestJS runs on Render, point its `PB_AI_BASE_URL` at a protected HTTPS endpoint on the VPS
+that proxies to the API's loopback port. All published ports bind to loopback.
 
 ## API
 

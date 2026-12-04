@@ -1,17 +1,17 @@
 x-ai-app: &ai-app
-  build: .
+  image: tauhidhasansaa/purebullion-ai:latest
   env_file: .env
   environment:
-    DATABASE_URL: postgresql://purebullion:purebullion@postgres:5432/purebullion
+    DATABASE_URL: postgresql://purebullion:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/purebullion
     REDIS_URL: redis://redis:6379/0
-  profiles: ["app"]
 
 services:
   postgres:
     image: pgvector/pgvector:pg16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: purebullion
-      POSTGRES_PASSWORD: purebullion
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: purebullion
     ports:
       - "127.0.0.1:${PB_AI_POSTGRES_PORT:-5432}:5432"
@@ -20,15 +20,21 @@ services:
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "purebullion", "-d", "purebullion"]
       interval: 5s
+      timeout: 3s
       retries: 10
 
   redis:
     image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    restart: unless-stopped
     ports:
       - "127.0.0.1:${PB_AI_REDIS_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
+      timeout: 3s
       retries: 10
 
   migrate:
@@ -39,31 +45,36 @@ services:
 
   api:
     <<: *ai-app
-    command: ["uvicorn", "pb_ai.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+    command: ["uvicorn", "pb_ai.main:app", "--host", "0.0.0.0", "--port", "8004", "--proxy-headers"]
+    restart: unless-stopped
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${PB_AI_API_PORT:-8004}:8004"
     depends_on:
       migrate: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8004/health/ready', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
 
   worker:
     <<: *ai-app
     command: ["celery", "-A", "pb_ai.worker", "worker", "-l", "info"]
+    restart: unless-stopped
     depends_on:
       migrate: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
 
   beat:
-    build: .
-    command: ["celery", "-A", "pb_ai.worker", "beat", "-l", "info"]
-    env_file: .env
-    environment:
-      REDIS_URL: redis://redis:6379/0
+    <<: *ai-app
+    command: ["celery", "-A", "pb_ai.worker", "beat", "-l", "info", "--schedule", "/tmp/celerybeat-schedule"]
+    restart: unless-stopped
     depends_on:
-      redis: { condition: service_healthy }
-    profiles: ["app"]
+      worker: { condition: service_started }
 
 volumes:
   pgdata:
+  redisdata:
