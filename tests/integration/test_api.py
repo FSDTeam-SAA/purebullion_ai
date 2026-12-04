@@ -1,17 +1,22 @@
 import json
+from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
+import anyio
 import httpx
 import pytest
 
+from pb_ai.assistant.guardrails import SAFE_FALLBACK
 from pb_ai.container import Container
 from pb_ai.core import compliance
+from pb_ai.core.auth import Caller
 from pb_ai.db.repositories import (
     InMemoryContentRepository,
     InMemoryConversationRepository,
     MessageRecord,
 )
 from pb_ai.providers.fakes import FakeLLMProvider, fake_tool_call
+from pb_ai.providers.llm import ChatMessage, StreamDone, StreamEvent, TextDelta, ToolSpec, Usage
 from tests.conftest import SERVICE_TOKEN, auth_headers
 from tests.unit.test_content import GOOD_RATIONALE, briefing_json
 
@@ -61,9 +66,10 @@ async def test_chat_requires_user_headers(client: httpx.AsyncClient) -> None:
 async def test_chat_stream_and_audit_log(
     client: httpx.AsyncClient, container: Container, llm: FakeLLMProvider
 ) -> None:
+    raw_reply = "**AAPL** is at $343.91 as of 3:59 PM ET, delayed."
     llm.stream_script = [
         [fake_tool_call("get_quote", {"symbol": "AAPL"})],
-        "AAPL is at $343.91 as of 3:59 PM ET, delayed.",
+        raw_reply,
     ]
     status, events = await chat(client, "What's AAPL trading at?")
     assert status == 200
@@ -71,20 +77,83 @@ async def test_chat_stream_and_audit_log(
     assert names[0] == "meta"
     assert names[-1] == "done"
     assert ("tool_call", {"name": "get_quote", "status": "completed"}) in events
-    text = "".join(d["text"] for e, d in events if e == "token")
-    assert text == "AAPL is at $343.91 as of 3:59 PM ET, delayed."
+    tokens = [data for event, data in events if event == "token"]
+    assert len(tokens) > 1
+    assert all("**" not in token["text"] for token in tokens)
+    [reply] = [data for event, data in events if event == "replace"]
+    assert reply == {
+        "text": "AAPL is at $343.91 as of 3:59 PM ET, delayed.",
+        "html": "<p><strong>AAPL</strong> is at $343.91 as of 3:59 PM ET, delayed.</p>",
+    }
 
     repo = container.conversations
     assert isinstance(repo, InMemoryConversationRepository)
     user_row, assistant_row = repo.messages
     assert (user_row.role, user_row.content) == ("user", "What's AAPL trading at?")
-    assert assistant_row.content == text
+    assert assistant_row.content == assistant_row.model_output == raw_reply
     assert assistant_row.tool_results
     assert assistant_row.tool_results[0]["payload"]["price"] == 343.91
     assert assistant_row.prompt_name == "assistant_system"
-    assert assistant_row.prompt_version == "1.1.0"
+    assert assistant_row.prompt_version == "1.3.0"
     assert assistant_row.disclaimer_version is None
     assert assistant_row.input_tokens == 20
+
+
+async def test_chat_emits_text_before_model_finishes(container: Container) -> None:
+    resume_model = anyio.Event()
+
+    class PausedModel(FakeLLMProvider):
+        async def stream_chat(
+            self, messages: Sequence[ChatMessage], *, model: str, tools: Sequence[ToolSpec]
+        ) -> AsyncIterator[StreamEvent]:
+            yield TextDelta("**Markets** are ")
+            await resume_model.wait()
+            yield TextDelta("mixed today.")
+            yield StreamDone(Usage(), model)
+
+    container.llm = PausedModel()
+    service = container.chat()
+    with anyio.fail_after(2):
+        async for raw_event in service.stream(Caller("user-1", "pro"), None, "Market update"):
+            [(event, data)] = parse_sse(raw_event)
+            if event == "token" and not resume_model.is_set():
+                assert data == {"text": "Markets are", "html": "Markets are"}
+                resume_model.set()
+            elif event == "replace":
+                assert data["html"] == "<p><strong>Markets</strong> are mixed today.</p>"
+    assert resume_model.is_set()
+
+
+async def test_comparison_table_streams_and_renders_in_history(
+    client: httpx.AsyncClient, llm: FakeLLMProvider
+) -> None:
+    llm.stream_script = [
+        [fake_tool_call("get_market_overview", {})],
+        "**SPY held up better than QQQ.** Delayed data as of 3:59 PM ET.\n\n"
+        "| ETF | Price | Session move |\n| --- | ---: | ---: |\n"
+        "| SPY | $681.12 | -0.34% |\n| QQQ | $612.48 | -0.65% |\n\n"
+        "- Both ETFs fell.\n- QQQ had the larger percentage decline.",
+    ]
+    status, events = await chat(client, "Compare SPY and QQQ.")
+    assert status == 200
+    token_text = "".join(data["text"] for event, data in events if event == "token")
+    assert "SPY held up better" in token_text
+    assert "SPY\t$681.12\t-0.34%" in token_text
+    assert "|" not in token_text
+    assert "**" not in token_text
+    [reply] = [data for event, data in events if event == "replace"]
+    assert "<table>" in reply["html"]
+    assert "<th>ETF</th>" in reply["html"]
+    assert "<strong>SPY held up better than QQQ.</strong>" in reply["html"]
+    assert "<li>Both ETFs fell.</li>" in reply["html"]
+    assert "QQQ\t$612.48\t-0.65%" in reply["text"]
+    assert events[-1][1]["replaced"] is False
+
+    conversation_id = events[0][1]["conversation_id"]
+    history = await client.get(f"/v1/chat/conversations/{conversation_id}", headers=auth_headers())
+    assert history.status_code == 200
+    message = history.json()["messages"][-1]
+    assert (message["content"], message["html"]) == (reply["text"], reply["html"])
 
 
 async def test_conversation_continues_and_history_is_owner_only(
@@ -132,6 +201,7 @@ async def test_legacy_chat_footer_is_hidden_without_editing_audit_log(
     assert response.status_code == 200
     [message] = response.json()["messages"]
     assert message["content"] == "First answer."
+    assert message["html"] == "<p>First answer.</p>"
 
     llm.stream_script = ["Second answer."]
     status, _ = await chat(client, "Follow up", conversation_id=str(conv_id))
@@ -141,15 +211,35 @@ async def test_legacy_chat_footer_is_hidden_without_editing_audit_log(
     assert repo.messages[0].disclaimer_version == compliance.DISCLAIMER_VERSION
 
 
-async def test_ungrounded_answer_is_replaced_over_sse(
+async def test_news_repair_preserves_verified_summary_over_sse(
     client: httpx.AsyncClient, llm: FakeLLMProvider
 ) -> None:
-    llm.stream_script = ["AAPL is at $999.99."]
-    llm.completions = ["Quote data was not retrieved, so I can't give a price right now."]
-    _, events = await chat(client, "AAPL?")
+    llm.stream_script = [
+        [fake_tool_call("get_news", {})],
+        "PureBullion Desk reported a **99.99%** move.",
+    ]
+    llm.completions = ["**PureBullion Desk**: Example summary text as stored."]
+    _, events = await chat(client, "Summarize today's market news.")
+    assert ("tool_call", {"name": "get_news", "status": "completed"}) in events
+    tokens = [data for event, data in events if event == "token"]
+    assert tokens
+    assert all("99.99" not in token["text"] for token in tokens)
     [(_, replace)] = [(e, d) for e, d in events if e == "replace"]
-    assert replace["text"] == "Quote data was not retrieved, so I can't give a price right now."
+    assert replace == {
+        "text": "PureBullion Desk: Example summary text as stored.",
+        "html": "<p><strong>PureBullion Desk</strong>: Example summary text as stored.</p>",
+    }
     assert events[-1][1]["replaced"] is True
+
+
+async def test_unverified_reply_fallback_has_html(
+    client: httpx.AsyncClient, llm: FakeLLMProvider
+) -> None:
+    llm.stream_script = ["AAPL is at **$999.99**."]
+    llm.completions = ["It is at $999.99."]
+    _, events = await chat(client, "AAPL?")
+    [reply] = [data for event, data in events if event == "replace"]
+    assert reply == {"text": SAFE_FALLBACK, "html": f"<p>{SAFE_FALLBACK}</p>"}
 
 
 async def test_rate_limit_and_tier_access(client: httpx.AsyncClient) -> None:

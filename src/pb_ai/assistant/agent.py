@@ -15,6 +15,7 @@ from typing import Any
 
 from pb_ai.assistant import guardrails
 from pb_ai.assistant.registry import ToolRegistry, ToolResult
+from pb_ai.assistant.reply_format import preview_text, render_reply
 from pb_ai.assistant.tools.base import ToolContext
 from pb_ai.core.clock import format_et, market_session
 from pb_ai.prompts import Prompt
@@ -34,6 +35,7 @@ from pb_ai.providers.llm import (
 @dataclass(frozen=True)
 class TokenEvent:
     text: str
+    display_delta: str = ""
 
 
 @dataclass(frozen=True)
@@ -122,7 +124,8 @@ class ResearchAssistant:
         grounding.add_timestamp(ctx.now)
 
         result = TurnResult(content="", model_output="", flags=flags, model=model)
-        answer: list[str] = []
+        draft = ""
+        preview = ""
 
         for round_no in range(self._max_tool_rounds + 1):
             # Final round gets no tools, forcing a text answer.
@@ -132,13 +135,23 @@ class ResearchAssistant:
             async for event in self._llm.stream_chat(messages, model=model, tools=tools):
                 if isinstance(event, TextDelta):
                     round_text.append(event.text)
-                    yield TokenEvent(event.text)
+                    draft += event.text
+                    delta = ""
+                    if any(char.isspace() for char in event.text):
+                        candidate = preview_text(draft)
+                        if (
+                            len(candidate) > len(preview)
+                            and candidate.startswith(preview)
+                            and guardrails.check_output(candidate, grounding).ok
+                        ):
+                            delta = candidate[len(preview) :]
+                            preview = candidate
+                    yield TokenEvent(event.text, delta)
                 elif isinstance(event, ToolCallsReady):
                     calls = event.calls
                 elif isinstance(event, StreamDone):
                     result.usage = result.usage + event.usage
                     result.model = event.model
-            answer.extend(round_text)
             if not calls:
                 break
 
@@ -159,11 +172,12 @@ class ResearchAssistant:
                 messages.append(_tool_message(call, outcome))
                 yield ToolEvent(call.name, "completed" if outcome.ok else "failed")
 
-        draft = "".join(answer).strip()
+        draft = draft.strip()
         result.model_output = draft
         result.content = draft
-        check = guardrails.check_output(draft, grounding)
-        if not draft or not check.ok:
+        display = render_reply(draft).text
+        check = guardrails.check_output(display, grounding)
+        if not display or not check.ok:
             result.flags.extend(check.flags or ["empty_output"])
             result.content = await self._repair(messages, draft, check, grounding, model, result)
             result.replaced = True
@@ -184,13 +198,19 @@ class ResearchAssistant:
         repair_messages = [
             *messages,
             ChatMessage("assistant", draft or "(no answer)"),
-            ChatMessage("system", guardrails.REPAIR_NOTE.format(problems=problems)),
+            ChatMessage(
+                "system",
+                guardrails.REPAIR_NOTE.format(problems=problems)
+                + " Omit unsupported figures and keep the verified facts. For a news summary, "
+                "summarize the supported developments in words where possible.",
+            ),
         ]
         completion = await self._llm.complete(repair_messages, model=model)
         result.usage = result.usage + completion.usage
         repaired = completion.text.strip()
-        recheck = guardrails.check_output(repaired, grounding)
-        if repaired and recheck.ok:
+        display = render_reply(repaired).text
+        recheck = guardrails.check_output(display, grounding)
+        if display and recheck.ok:
             result.flags.append("repaired")
             return repaired
         result.flags.extend(f"repair_{f}" for f in recheck.flags)

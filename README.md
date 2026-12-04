@@ -170,11 +170,14 @@ All `/v1/*` routes require `Authorization: Bearer <SERVICE_TOKEN>`. Chat routes 
 | Event | Data | Notes |
 |---|---|---|
 | `meta` | `{conversation_id}` | First event |
-| `token` | `{text}` | Streamed answer text |
 | `tool_call` | `{name, status}` | `started` / `completed` / `failed` (no payloads) |
-| `replace` | `{text}` | Guardrails rejected the streamed text — **replace** everything shown with this |
+| `token` | `{text, html}` | Append the text or HTML fragment as the answer streams |
+| `replace` | `{text, html}` | Replace the preview with the full checked answer or fallback |
 | `done` | `{conversation_id, message_id, replaced, usage}` | Last event on success |
 | `error` | `{code, message}` | Last event on failure |
+
+Tool status and answer fragments stream as they become available. The final answer includes the full
+rendered HTML, which is also available for assistant messages in conversation history.
 
 ## Backend data API
 

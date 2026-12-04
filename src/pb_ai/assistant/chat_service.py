@@ -1,7 +1,7 @@
 """Chat turn orchestration: conversation ownership, history, SSE events, audit logging.
 
-SSE events: `meta` {conversation_id} → `token` {text}* / `tool_call` {name, status}* →
-optional `replace` {text} → `done` {conversation_id, message_id, replaced, usage};
+SSE events: `meta` {conversation_id} → `token` {text, html}* / `tool_call` {name, status}* →
+optional `replace` {text, html} → `done` {conversation_id, message_id, replaced, usage};
 or `error` {code, message}. Every turn is written to the append-only audit log, including
 failed and interrupted ones.
 """
@@ -10,19 +10,20 @@ import json
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import replace
+from html import escape
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import anyio
 
 from pb_ai.assistant.agent import (
-    ReplaceEvent,
     ResearchAssistant,
     TokenEvent,
     ToolEvent,
     TurnComplete,
     TurnResult,
 )
+from pb_ai.assistant.reply_format import render_reply
 from pb_ai.assistant.tools.base import KnowledgeSearcher, ToolContext
 from pb_ai.config import Settings
 from pb_ai.core import compliance
@@ -86,6 +87,7 @@ class ChatService:
             self._backend, self._knowledge, utcnow(), ZoneInfo(self._settings.market_timezone)
         )
         streamed: list[str] = []
+        preview_sent = False
         stored = False
         try:
             async for event in self._assistant.run(
@@ -93,14 +95,25 @@ class ChatService:
             ):
                 if isinstance(event, TokenEvent):
                     streamed.append(event.text)
-                    yield sse("token", {"text": event.text})
+                    if event.display_delta:
+                        preview_sent = True
+                        yield sse(
+                            "token",
+                            {
+                                "text": event.display_delta,
+                                "html": escape(event.display_delta).replace("\n", "<br>"),
+                            },
+                        )
                 elif isinstance(event, ToolEvent):
                     yield sse("tool_call", {"name": event.name, "status": event.status})
-                elif isinstance(event, ReplaceEvent):
-                    yield sse("replace", {"text": event.text})
                 elif isinstance(event, TurnComplete):
                     message_id = await self._store(caller, conversation_id, event.result)
                     stored = True
+                    reply = render_reply(event.result.content)
+                    yield sse(
+                        "replace" if preview_sent or event.result.replaced else "token",
+                        {"text": reply.text, "html": reply.html},
+                    )
                     log.info(
                         "chat_turn",
                         conversation_id=str(conversation_id),

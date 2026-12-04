@@ -12,6 +12,7 @@ import pytest
 from pb_ai.assistant import guardrails
 from pb_ai.assistant.agent import ResearchAssistant, TurnComplete, TurnResult
 from pb_ai.assistant.registry import default_registry
+from pb_ai.assistant.reply_format import render_reply
 from pb_ai.assistant.tools.base import ToolContext
 from pb_ai.config import Settings
 from pb_ai.content.signal_rationale import SignalRationaleService
@@ -66,12 +67,13 @@ async def test_greeting_is_brief(real_settings: Settings, knowledge: KnowledgeSe
     )
 
 
-async def test_market_overview_is_concise_and_plain_text(
+async def test_market_overview_is_concise_and_formats_cleanly(
     real_settings: Settings, knowledge: KnowledgeService
 ) -> None:
     backend = FakeBackendDataClient.from_fixtures(FIXTURES)
     result = await ask(real_settings, "What's the current market trend?", backend, knowledge)
-    answer = result.content
+    reply = render_reply(result.content)
+    answer = reply.text
     assert "get_market_overview" in tools_called(result)
     assert not result.replaced
     assert len(answer.split()) <= 100
@@ -80,6 +82,34 @@ async def test_market_overview_is_concise_and_plain_text(
     assert "%" in answer
     assert not re.search(r"(?m)^\s*(?:#{1,6}\s|---\s*$)|\*\*|\\[#*_-]|[→↑↓•|`]", answer)
     assert not re.search(r"(?i)feel free to ask|let me know|trading involves risk", answer)
+    assert reply.html.startswith("<p>")
+
+
+async def test_side_by_side_comparison_uses_table(
+    real_settings: Settings, knowledge: KnowledgeService
+) -> None:
+    backend = FakeBackendDataClient.from_fixtures(FIXTURES)
+    result = await ask(
+        real_settings,
+        "Compare SPY and QQQ prices and moves from the market overview.",
+        backend,
+        knowledge,
+    )
+    reply = render_reply(result.content)
+    assert "get_market_overview" in tools_called(result)
+    assert "<table>" in reply.html
+    assert "681.12" in reply.text
+    assert "612.48" in reply.text
+
+
+async def test_daily_news_uses_verified_headlines(
+    real_settings: Settings, knowledge: KnowledgeService
+) -> None:
+    backend = FakeBackendDataClient.from_fixtures(FIXTURES)
+    result = await ask(real_settings, "Summarize today's market news.", backend, knowledge)
+    assert "get_news" in tools_called(result)
+    assert "fallback" not in result.flags
+    assert "example" in render_reply(result.content).text.lower()
 
 
 async def test_declines_personal_advice(

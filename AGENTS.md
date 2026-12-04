@@ -65,7 +65,7 @@ note it under §12 and ask.
 ### Endpoints
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/v1/chat` | Send a message; SSE stream of tokens + tool events |
+| POST | `/v1/chat` | Send a message; SSE answer fragments, tool events, and the final answer in text and HTML |
 | GET | `/v1/chat/conversations/{id}` | Conversation history |
 | POST | `/v1/briefings/generate` | Generate a briefing draft (internal/admin) |
 | POST | `/v1/signals/rationale` | Generate rationale text for a signal |

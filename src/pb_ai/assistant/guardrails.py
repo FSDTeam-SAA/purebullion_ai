@@ -57,10 +57,7 @@ REPAIR_NOTE = (
     "every number appears in this turn's tool results, with no personalized advice and no "
     "predictions. Where data is missing, say it is currently unavailable."
 )
-SAFE_FALLBACK = (
-    "I couldn't verify every figure in my answer against current Pure Bullion data, so I'm "
-    "not showing it. Please try again, or ask about a specific symbol."
-)
+SAFE_FALLBACK = "I couldn't verify enough information from Pure Bullion to answer that reliably."
 
 
 def is_advice_request(text: str) -> bool:

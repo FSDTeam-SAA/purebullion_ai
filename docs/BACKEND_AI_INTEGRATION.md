@@ -161,23 +161,29 @@ Response `200 text/event-stream`. Events in order:
 | Event | Data | Client handling |
 |---|---|---|
 | `meta` | `{conversation_id}` | First event. Store the id for follow-ups |
-| `token` | `{text}` | Append to the answer |
 | `tool_call` | `{name, status}` | `started` / `completed` / `failed`. Show "Fetching quote…" |
-| `replace` | `{text}` | **Replace the entire displayed answer** with `text` (guardrails rewrote it) |
+| `token` | `{text, html}` | Append the text or HTML fragment |
+| `replace` | `{text, html}` | Replace the entire preview with the final formatted answer or fallback |
 | `done` | `{conversation_id, message_id, replaced, usage:{input_tokens, output_tokens}}` | Last event on success |
 | `error` | `{code, message}` | Last event on failure. Show `message` |
 
-The `403`/`429`/`404` errors happen **before** the stream starts, as normal JSON error responses.
+Tool status and answer fragments arrive during generation. A `replace` event finalizes the display
+when a preview streamed or the guardrails repaired the answer. If the answer fits in a single event
+and needs no repair, it can arrive as one `token`. The final `html` uses standard elements for tables,
+lists, and bold text. Clients can display `text` as plain text and receive complete table rows during
+streaming. User input and raw model output should always be treated as text. The `403`/`429`/`404`
+errors arrive before the stream starts as JSON responses.
 
 ### 3.5 `GET /v1/chat/conversations/{conversation_id}`
 
 Same `X-User-Id` / `X-User-Tier` headers. Returns only the caller's own conversations (otherwise `404`).
-Assistant messages from earlier versions are returned with the footer removed from `content`.
+Assistant messages include plain `content` and rendered `html`, including saved replies from earlier
+versions. User messages have `html: null`.
 ```json
 {
   "conversation_id": "uuid",
   "messages": [
-    { "id": 1, "role": "user" | "assistant", "content": "string", "tools_used": ["get_quote"], "created_at": "ISO" }
+    { "id": 1, "role": "assistant", "content": "string", "html": "<p>string</p>", "tools_used": ["get_quote"], "created_at": "ISO" }
   ]
 }
 ```
