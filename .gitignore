@@ -9,7 +9,9 @@ htmlcov/
 dist/
 build/
 *.egg-info/
-.env
-.env.local
-.env.production
+node_modules
 docker-compose.override.yml
+
+# env files (secrets)
+!.env.example
+config.bat
