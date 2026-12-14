@@ -1,6 +1,10 @@
+# One image, built from this checkout by the api service (no registry).
 x-ai-app: &ai-app
-  image: tauhidhasansaa/purebullion-ai:latest
+  image: purebullion-ai:local
+  pull_policy: never
   env_file: .env
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
   environment:
     DATABASE_URL: postgresql://purebullion:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/purebullion
     REDIS_URL: redis://redis:6379/0
@@ -45,6 +49,8 @@ services:
 
   api:
     <<: *ai-app
+    build: .
+    pull_policy: build
     command: ["uvicorn", "pb_ai.main:app", "--host", "0.0.0.0", "--port", "8004", "--proxy-headers"]
     restart: unless-stopped
     ports:
